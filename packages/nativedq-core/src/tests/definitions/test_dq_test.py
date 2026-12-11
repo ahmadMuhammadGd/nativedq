@@ -285,3 +285,54 @@ def test_call_does_not_mutate_definition():
     # The definition itself remains unchanged.
     assert dq_test.name == "test"
     assert dq_test.func is test
+
+# ---------------------------------------------------------------------------
+# DQTest implementation and versioning
+# ---------------------------------------------------------------------------
+
+
+def _sample_test(col: str):
+    """Validate a column."""
+    pass
+
+
+def _different_sample_test(col: str):
+    """Validate a column."""
+    return col is not None
+
+
+def test_definition_exposes_literal_implementation():
+    import inspect
+
+    dq_test = DQTest(func=_sample_test)
+
+    assert dq_test.literal_implementation == inspect.getsource(_sample_test)
+
+
+def test_definition_version_is_stable():
+    first = DQTest(func=_sample_test)
+    second = DQTest(func=_sample_test)
+
+    assert first.version == second.version
+
+
+def test_definition_version_changes_when_implementation_changes():
+    first = DQTest(func=_sample_test)
+    second = DQTest(func=_different_sample_test)
+
+    assert first.version != second.version
+
+
+def test_definition_version_changes_when_configuration_changes():
+    first = DQTest(func=_sample_test, target_engine="spark")
+    second = DQTest(func=_sample_test, target_engine="pandas")
+
+    assert first.version != second.version
+
+
+def test_definition_version_is_sha256_digest():
+    import re
+
+    dq_test = DQTest(func=_sample_test)
+
+    assert re.fullmatch(r"[a-f0-9]{64}", dq_test.version)

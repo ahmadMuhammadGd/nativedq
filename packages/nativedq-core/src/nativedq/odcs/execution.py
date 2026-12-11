@@ -49,7 +49,7 @@ def _contract_metadata(
             {
                 "index": index,
                 "rule_id": test.contract_rule_id,
-                "implementation": test.implementation,
+                "implementation": test.implementation_path,
                 "location": test.location,
                 "test_name": test.name,
                 "description": test.contract_rule_description,
