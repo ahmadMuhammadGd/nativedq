@@ -42,6 +42,10 @@ uv sync
 uv run python examples/odcs/run_example.py
 ```
 
+The example runs the full cycle: it executes an ODCS contract, prints per-test
+metrics and per-row failures, persists the execution to a local Iceberg
+warehouse under `examples/odcs/build/`, and reads the tables back.
+
 A minimal test and execution:
 
 ```python
