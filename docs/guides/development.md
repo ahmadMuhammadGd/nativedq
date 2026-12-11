@@ -6,9 +6,11 @@
 pyproject.toml                  virtual uv workspace root
 packages/nativedq-core/              core distribution `nativedq`
 packages/nativedq-spark35-executor/  adapter distribution `nativedq-executor-spark35`
+packages/nativedq-iceberg-artifact/  artifact distribution `nativedq-iceberg-artifact`
 examples/odcs/                  runnable ODCS example
 docs/                           all project documentation
-agents/                         agent task inputs (tooling, not project docs)
+openspec/                       specs, archived changes, workflow config
+.agents/skills/                 OpenSpec agent skills (tooling, not project docs)
 ```
 
 Tests live in each package's `src/tests` directory and are not shipped in the
@@ -25,10 +27,12 @@ JVM; Java 17 was used for verification.
 
 ## Tests
 
-Run both suites from the repository root:
+Run all suites from the repository root:
 
 ```bash
-uv run pytest packages/nativedq-core/src/tests packages/nativedq-spark35-executor/src/tests
+uv run pytest packages/nativedq-core/src/tests \
+  packages/nativedq-spark35-executor/src/tests \
+  packages/nativedq-iceberg-artifact/src/tests
 ```
 
 Or run one package:
@@ -36,10 +40,13 @@ Or run one package:
 ```bash
 uv run pytest packages/nativedq-core/src/tests
 uv run pytest packages/nativedq-spark35-executor/src/tests
+uv run pytest packages/nativedq-iceberg-artifact/src/tests
 ```
 
 Core tests do not require Spark. Adapter tests start a local Spark session and
 set `PYSPARK_PYTHON`/`PYSPARK_DRIVER_PYTHON` to the current interpreter.
+Artifact tests use a local SQLite Iceberg catalog and filesystem warehouse; they
+need no AWS credentials.
 
 ## Example
 
@@ -56,11 +63,12 @@ Build each distribution independently:
 ```bash
 uv build --package nativedq
 uv build --package nativedq-executor-spark35
+uv build --package nativedq-iceberg-artifact
 ```
 
-Both use `hatchling`; the wheels contain only `nativedq` and
-`nativedq_spark35_executor` respectively. See the
-[packaging standard](../standards/packaging.md).
+All use `hatchling`; the wheels contain only `nativedq`,
+`nativedq_spark35_executor`, and `nativedq_iceberg_artifact` respectively. See
+the [packaging standard](../standards/packaging.md).
 
 ## Linting and formatting
 

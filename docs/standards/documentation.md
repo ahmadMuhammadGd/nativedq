@@ -11,8 +11,9 @@ configuration, examples, and documentation changes.
   - the root `AGENTS.md` (instructions for AI agents);
   - files required by tooling, packaging, licensing, or external platform
     conventions.
-- Agent task briefs under `agents/` are tooling inputs executed by the agent
-  harness, not project documentation. Do not add project documentation there.
+- OpenSpec artifacts under `openspec/` (specs, changes, archive) and agent
+  skills under `.agents/skills/` are workflow inputs, not project
+  documentation. Do not add project documentation there.
 - Do not place documentation in package roots or source directories. Package
   documentation belongs in `docs/packages/`.
 

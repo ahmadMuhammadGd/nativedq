@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.12 (`requires-python = ">=3.12"` for both distributions).
+- Python 3.12 (`requires-python = ">=3.12"` for all distributions).
 - [uv](https://docs.astral.sh/uv/) for workspace development.
 - A JVM for running Spark tests or the Spark executor. The repository was
   verified with Java 17.
@@ -15,9 +15,10 @@ From the repository root:
 uv sync
 ```
 
-This creates `.venv`, installs both workspace members in editable mode
-(`nativedq` and `nativedq-executor-spark35`), and installs the default `dev` dependency
-group. No package needs to be built or installed manually for development.
+This creates `.venv`, installs all workspace members in editable mode
+(`nativedq`, `nativedq-executor-spark35`, and `nativedq-iceberg-artifact`), and
+installs the default `dev` dependency group. No package needs to be built or
+installed manually for development.
 
 Verify the environment:
 
@@ -77,6 +78,33 @@ Verify discovery:
 ```bash
 python -c "from nativedq.runtime.loaders import discover_executors; print(discover_executors())"
 ```
+
+## Installing the Iceberg artifact store
+
+The artifact store depends on `nativedq>=0.1,<0.2`, `pyiceberg[pyiceberg-core]>=0.12,<0.13`,
+and `pyarrow>=15`:
+
+```bash
+uv build --package nativedq-iceberg-artifact
+python -m pip install dist/nativedq_iceberg_artifact-0.1.0-py3-none-any.whl
+```
+
+Install the core wheel first when installing from built wheels, so the
+`nativedq` requirement resolves to the local package:
+
+```bash
+python -m pip install dist/nativedq-0.1.0-py3-none-any.whl
+python -m pip install dist/nativedq_iceberg_artifact-0.1.0-py3-none-any.whl
+```
+
+Verify the import:
+
+```bash
+python -c "from nativedq_iceberg_artifact import IcebergArtifactStore, IcebergArtifactStoreConfig"
+```
+
+See the [artifact package document](../packages/iceberg-artifact.md) for
+configuration.
 
 ## Optional extras
 

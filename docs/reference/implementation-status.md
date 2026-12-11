@@ -1,6 +1,6 @@
 | Feature | Is implemented |
 |---|---|
-| Dataset definitions and dataset bindings | No |
+| Dataset definitions and dataset bindings | Partial |
 | Data-quality test definitions with `@dq_test` | Yes |
 | Test parameters and invocation | Partial |
 | Test suites and suite composition | No |
@@ -15,9 +15,11 @@
 | Result scopes | No |
 | Result dimensions | Partial |
 | Failure identification and result inspection | Yes |
+| Per-row failure records with failure kind and rule identity | Yes |
+| Persisted row-level failure records | No |
 | Analytical models and marts for data-quality results | No |
-| Result persistence and retrieval | No |
-| Artifact storage and result materialization | No |
+| Result persistence and retrieval | Partial |
+| Artifact storage and result materialization | Partial |
 | Executor discovery and listing | Yes |
 | Artifact store discovery and listing | No |
 | ODCS contract loading and structural validation | Yes |

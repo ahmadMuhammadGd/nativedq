@@ -109,6 +109,21 @@ for test_result in result.test_results:
 result.result_df.select("id", "_dq_violations").show()
 ```
 
+To inspect why each row failed, enable failure records:
+
+```python
+config = Spark35ExecutorConfig(df=source_df, emit_failure_records=True)
+executor = load_executor("spark35", config)
+result = executor.run(tests=[positive], resolve=True)
+
+result.failures_df.select(
+    "id",
+    "value",
+    "_dq_test_name",
+    "_dq_failure_kind",
+).show()
+```
+
 When tests require parameters, bind them before execution (executors call test
 definitions with no arguments), or execute them through an ODCS contract that
 supplies the arguments. See [Usage](../guides/usage.md).
@@ -127,6 +142,7 @@ supplies the arguments. See [Usage](../guides/usage.md).
 | `format` | `None` | Spark data source format; required in new-session mode |
 | `config` | `None` | list of `(key, value)` Spark configuration pairs |
 | `bits_per_bitmap` | `63` | tests packed per bitmap value |
+| `emit_failure_records` | `False` | emit the long-form per-row failure frame |
 
 Existing-session mode raises `ValueError` when `df` is missing. New-session
 mode requires `app_name`, `path`, and `format`, then reads
@@ -151,6 +167,22 @@ Bitmap semantics:
 - `metadata["test_indexes"]` maps each test index to its name.
 - `BitMapColumnStrategy` validates that `bits_per_bitmap` is between 1 and 63.
   `BitMapArrayStrategy` has no equivalent range check and defaults to 63.
+
+Failure records:
+
+- `emit_failure_records=True` populates `failures_df` with one row per failed
+  (source row, test) pair. Every source column is preserved, plus
+  `_dq_test_index`, `_dq_test_name`, `_dq_test_version`, `_dq_failure_kind`,
+  `_dq_rule_id`, `_dq_rule_location`, `_dq_severity`, `_dq_dimension`, and
+  `_dq_description`.
+- `_dq_failure_kind` is `NULL_RESULT` when the test expression evaluated to
+  `NULL` and `PREDICATE_FALSE` when it evaluated to `False`.
+- Records are derived from the bitmap without collecting rows to the driver or
+  reading the source again. Enabling them adds one projection that evaluates
+  each test expression once more to determine the failure kind.
+- `failures_df` is `None` when disabled and an empty frame with the same
+  columns when no tests run. `DIRECT_RESOLVE` rejects
+  `emit_failure_records=True` with `ValueError`.
 
 Thresholds:
 
@@ -190,8 +222,14 @@ uv run python examples/odcs/run_example.py
 ## Known limitations
 
 - Spark 3.5 only; other Spark versions are not supported by this distribution.
-- `DIRECT_RESOLVE` does not produce row-level failure columns or a bitmap
-  representation, so results cannot be attributed back to rows.
+- `DIRECT_RESOLVE` does not produce row-level failure columns, a bitmap
+  representation, or a failure frame, so results cannot be attributed back to
+  rows.
+- Failure records are in-memory only and are not persisted by the artifact
+  store. `_dq_`-prefixed source columns are unsupported because generated
+  columns use that prefix.
+- Failure records carry rule identity and the failure kind, not synthesized
+  expected/actual values; the source row's values remain the observed data.
 - No results are persisted and no metrics are published by the adapter; see the
   [packaging standard](../standards/packaging.md) for the artifact status.
 - Test definitions with required arguments must be bound before direct

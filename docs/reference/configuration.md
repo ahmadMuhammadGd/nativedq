@@ -26,6 +26,7 @@ own configuration by subclassing `DQExecutorConfig`
 | `format` | `str \| None` | `None` | Spark data source format for new-session mode |
 | `config` | `list[tuple[str, str]] \| None` | `None` | Spark configuration pairs for new-session mode |
 | `bits_per_bitmap` | `int` | `63` | tests packed per bitmap value |
+| `emit_failure_records` | `bool` | `False` | emit the long-form per-row failure frame |
 
 ### DataFrame selection
 
@@ -52,7 +53,33 @@ Additional strategy constraints:
   `i % bits_per_bitmap`; a bit is set when the test expression is false or
   NULL.
 - `DIRECT_RESOLVE` evaluates tests with a single aggregation and does not keep
-  row-level failure information.
+  row-level failure information. It raises `ValueError` when
+  `emit_failure_records=True`.
+
+### Failure records
+
+With `emit_failure_records=True`, `BITMAP_ARRAY` and `BITMAP_COLUMN` populate
+`DQExecutionResult.failures_df` with one row per failed (source row, test)
+pair. Each row keeps every source column and adds:
+
+| Column | Meaning |
+| --- | --- |
+| `_dq_test_index` | zero-based test index in the executed list |
+| `_dq_test_name` | resolved test name |
+| `_dq_test_version` | deterministic test version |
+| `_dq_failure_kind` | `NULL_RESULT` or `PREDICATE_FALSE` |
+| `_dq_rule_id` | ODCS rule id, or NULL for a direct test |
+| `_dq_rule_location` | ODCS contract location, or NULL |
+| `_dq_severity` | ODCS severity, or NULL |
+| `_dq_dimension` | ODCS dimension, or NULL |
+| `_dq_description` | ODCS rule description, otherwise the test description |
+
+Records are optional and off by default. They are derived from the failure
+bitmap without collecting row data to the driver or reading the source again;
+enabling them adds one projection that evaluates each test expression once more
+to distinguish `NULL` from `False`. `failures_df` is `None` when disabled and
+an empty frame with the same columns when no tests run. It is not persisted by
+the artifact store.
 
 ### Thresholds
 

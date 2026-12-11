@@ -81,6 +81,33 @@ names. With the default `bits_per_bitmap=63`, test `i` uses bit `i % 63` of
 element `i // 63`. A set bit means the test expression was false or NULL for
 that row.
 
+### Inspect why rows failed
+
+Enable `emit_failure_records` to get one row per failed (source row, test)
+pair, with the source values and the failing test/rule identity:
+
+```python
+executor = load_executor(
+    "spark35",
+    Spark35ExecutorConfig(df=source_df, emit_failure_records=True),
+)
+result = executor.run(tests=[not_null, age_positive], resolve=True)
+
+result.failures_df.select(
+    "id",
+    "email",
+    "age",
+    "_dq_test_name",
+    "_dq_failure_kind",
+).show()
+```
+
+`_dq_failure_kind` is `NULL_RESULT` when the test expression evaluated to
+`NULL` and `PREDICATE_FALSE` when it evaluated to `False`. Records for ODCS
+rules also carry `_dq_rule_id`, `_dq_rule_location`, `_dq_severity`,
+`_dq_dimension`, and `_dq_description`. The frame is optional, is not persisted,
+and is unavailable with `DIRECT_RESOLVE`.
+
 ## Execute an ODCS contract
 
 ```python

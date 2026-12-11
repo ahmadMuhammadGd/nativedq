@@ -46,8 +46,9 @@ DQExecutionResult(test_results, result_df, metadata)
   them, and produces `DQTestResult` objects. `status` is `FAILED` only when the
   failed-row percentage is strictly greater than the threshold.
 - The result also carries `result_df`, which contains the engine-native
-  failure representation (for the Spark adapter, bitmap columns), and
-  `metadata` with the test index mapping.
+  failure representation (for the Spark adapter, bitmap columns), an optional
+  `failures_df` with one row per failed (source row, test) pair and its
+  failure kind/rule identity, and `metadata` with the test index mapping.
 
 ## Contracts
 
@@ -57,12 +58,14 @@ of an execution engine. `DQExecutor[T]` defines `run(df, tests, resolve)`.
 **Result contract** — return deterministic per-test results plus row-level
 failure information through `DQExecutionResult[T]` and `DQTestResult`.
 `failed_rows` and `evaluated_rows` are counts; failed rows and failed tests are
-different metrics.
+different metrics. Adapters may populate the optional `failures_df` with a
+long-form row-level failure frame; `None` means the adapter did not produce one.
 
-**Artifact contract** — quality results should be persistable in open,
-queryable formats independent of DQT and of any reporting UI. No artifact
-package exists in this repository yet. Persisting `result_df` and the result
-models is currently the caller's responsibility.
+**Artifact contract** — quality results are persistable in open, queryable
+formats independent of DQT and of any reporting UI. `nativedq-iceberg-artifact`
+implements the core `ArtifactStore` interface over Apache Iceberg. Persistence
+is caller-driven: no executor invokes a store, and `result_df`/`failures_df`
+are never persisted.
 
 ## Implementation status
 
@@ -73,30 +76,31 @@ models is currently the caller's responsibility.
 | Spark 3.5 executor with three strategies | Implemented in `nativedq-executor-spark35` |
 | Per-test result metrics and threshold handling | Implemented in the Spark executor |
 | Row-to-test attribution via bitmap columns | Implemented in the Spark executor |
+| Per-row failure records with failure kind and rule identity | Implemented in the Spark executor (opt-in) |
 | ODCS v3.2.0 contract execution | Implemented in core (`nativedq.odcs`) |
-| Persisted metric/artifact schema and artifact integrations | Not implemented |
+| Persisted metric/artifact schema and artifact integrations | Implemented in `nativedq-iceberg-artifact` (caller-driven) |
 | Additional execution engines | Not implemented |
 
-## Persisted metrics and artifacts (design target)
+## Persisted metrics and artifacts
 
-This capability is not implemented. When an artifact integration is added, the
-minimum per-test metric record should be:
+`nativedq-iceberg-artifact` persists one execution row per test result in an
+Iceberg `execution_results` table, partitioned by UTC day of `executed_at`:
 
-- `dataset_name`
-- `dataset_attributes`
-- `test_name`
-- `test_version`
-- `scope`
-- `total_rows`
-- `failed_rows`
-- `failure_pct`
-- `threshold_pct`
-- `status`
-- `run_ts`
+- `execution_uuid`, `dataset_id`, `dataset_name`
+- dataset coordinates (`database`, `namespace`, `schema_name`, `table_name`,
+  `physical_path`)
+- `test_name`, `test_version`, `target_engine`, `tested_columns`
+- `status`, `failed_percentage`, `failed_rows`, `evaluated_rows`
+- `executed_at`, `metadata` (sorted JSON)
 
-Metrics must be stored independently of any reporting or visualization system,
-in an open, queryable format that can be inspected with ordinary data tools
-(for example SQL, DuckDB, or a BI tool) without DQT. The expected flow is:
+Test definitions are registered once per distinct `DQTest.version` in a
+`test_versions` table. `tested_columns` is nullable and currently left NULL;
+the metric record does not yet record the threshold or a run-level total.
+Persistence is manual: the caller invokes `store(dataset, result)`.
+
+Metrics are stored independently of any reporting or visualization system, in
+an open, queryable format that can be inspected with ordinary data tools (for
+example SQL, DuckDB, or a BI tool) without DQT. The flow is:
 
 ```text
 Execution engine

@@ -160,6 +160,9 @@ ODCS-specific result format.
 - The strategy's normal row-level failure representation (for example the
   `_dq_violations` bitmap columns) is unchanged, so failed rows remain
   attributable to rule indexes.
+- When the executor enables `emit_failure_records`, each failure record carries
+  the ODCS rule id, location, severity, dimension, and description alongside
+  the test identity and the `NULL_RESULT`/`PREDICATE_FALSE` kind.
 - `result.metadata["odcs"]` records the execution timestamp (`executed_at`),
   the evaluated contract (`id`, `version`, `apiVersion`, `name`, `source`, and
   the contract schema names), and the rule-to-test mapping (`rule_id`,

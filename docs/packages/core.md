@@ -65,6 +65,7 @@ install commands.
 | `DQTest.test_parameters` | computed | `DQTestParameter` list derived from the function signature |
 | `DQTest.__call__` | | binds arguments and returns a `DQTestCall` |
 | `DQTestCall` | `nativedq.models` | bound call carrying parameter values and `maximum_accepted_error_percentage` (default 100) |
+| `DQDataset` | `nativedq.definitions.dq_dataset` | dataset identity model (`name`, optional `df`, coordinates, `physical_path`) with a deterministic SHA-256 `uuid` |
 
 The decorator does not register tests globally. Using it as
 `@dq_test` wraps the function immediately; `@dq_test(name=..., description=...,
@@ -81,8 +82,22 @@ arguments and a threshold.
 | `DQExecutor[T]` | `nativedq.abc.dq_execute` | abstract `run(df, tests, resolve=False) -> DQExecutionResult[T]` |
 | `DQExecutorConfig` | `nativedq.abc.dq_execute` | pydantic base model with arbitrary types allowed |
 | `DQExecutionStrategy[T]` | `nativedq.abc.dq_execution_strategy` | abstract `execute(...)` and `resolve(...)` |
-| `DQExecutionResult[T]` | `nativedq.execution` | `uuid`, `test_results`, `result_df`, `metadata` |
+| `DQExecutionResult[T]` | `nativedq.execution` | `uuid`, `test_results`, `result_df`, optional `failures_df`, `generated_at`, `metadata` |
 | `DQTestResult` | `nativedq.execution` | `test`, `status` (`PASS`/`FAILED`), `failed_percentage`, `failed_rows`, `evaluated_rows` |
+| `DQFailureRecord` | `nativedq.execution` | Non-row attributes of one failed (row, test) pair: `test_index`, `test_name`, `test_version`, `failure_kind`, optional rule identity |
+| `FailureKind` | `nativedq.execution` | `NULL_RESULT` or `PREDICATE_FALSE`, explaining why the test expression failed |
+| `ArtifactStore` | `nativedq.abc.dq_artifact` | abstract `store(dataset: DQDataset, results: DQExecutionResult) -> None` for persisting execution results |
+| `DQArtifactStoreConfig` | `nativedq.abc.dq_artifact` | pydantic base model for artifact-store configuration, arbitrary types allowed |
+
+`DQExecutionResult.failures_df` is optional and defaults to `None`. Executors that
+support row-level failure records populate it with an engine-native long-form
+frame; the core does not construct or inspect that frame. `DQFailureRecord`
+defines the portable record attributes, not the row values, which stay in the
+engine-native frame.
+
+`DQExecutionResult.generated_at` defaults to the current local time and is the
+source of the execution timestamp for artifact stores, which normalize it to
+UTC.
 
 `DQTestResult.status` is `FAILED` when `failed_percentage` is strictly greater
 than the test's `maximum_accepted_error_percentage`; equality passes.
@@ -197,8 +212,9 @@ adapter for the example and integration tests. See the
 
 ## Known limitations
 
-- No artifact or metric-persistence layer is implemented. `DQExecutionResult`
-  is in-memory; persisting results is the caller's responsibility.
+- Persistence is not automatic. The core defines the `ArtifactStore` interface,
+  but nothing calls it: persisting a `DQExecutionResult` is an explicit caller
+  action through an implementation such as `nativedq-iceberg-artifact`.
 - A plain `DQTest` with required function parameters cannot be executed
   directly, because executors invoke it with no arguments. Bind arguments with
   defaults or `functools.partial`, or execute the test through an ODCS contract
@@ -213,3 +229,8 @@ adapter for the example and integration tests. See the
   public API, and requires the `benchmark` extra.
 - The ODCS integration executes only `type: custom` rules with `engine: nativedq`;
   other rule types are rejected rather than skipped.
+- `failures_df` is in-memory only. No artifact implementation persists it, and
+  the core does not enforce a portable row schema for it.
+- Failure records are adapter capabilities. The Spark 3.5 adapter produces them
+  only when `emit_failure_records` is enabled and the strategy is not
+  `DIRECT_RESOLVE`.

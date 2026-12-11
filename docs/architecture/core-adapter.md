@@ -11,10 +11,15 @@ Consumer / application
       nativedq  (core: models, contracts, results, plugin loading, ODCS parsing)
         ▲
         │
-nativedq-executor-spark35  (adapter: Spark 3.5 execution)
+        ├── nativedq-executor-spark35  (adapter: Spark 3.5 execution)
+        │        │
+        │        ▼
+        │     pyspark
         │
-        ▼
-     pyspark
+        └── nativedq-iceberg-artifact  (integration: Iceberg persistence)
+                 │
+                 ▼
+           pyiceberg + pyarrow
 ```
 
 ## The core package (`nativedq`)
@@ -43,7 +48,12 @@ Boundaries:
 
 Adapters implement the core's contracts for one engine or integration.
 
-Current adapter: `nativedq-executor-spark35`.
+Current execution adapter: `nativedq-executor-spark35`.
+
+Integrations implement other core contracts. Current integration:
+`nativedq-iceberg-artifact`, which implements `ArtifactStore` and persists
+definition and execution records in Iceberg tables. An integration depends on
+the core, never the reverse, and does not change the execution path.
 
 Responsibilities:
 
@@ -53,6 +63,10 @@ Responsibilities:
 - Execute tests, preserve row-level failure attribution, and resolve per-test
   result metrics.
 - Register an executor under the `nativedq.executors` entry-point group.
+
+Integrations follow the same direction: `nativedq-iceberg-artifact` depends on
+`nativedq` and its own storage dependencies (`pyiceberg[pyiceberg-core]`, `pyarrow`), and the
+core defines the `ArtifactStore` interface without importing them.
 
 Boundaries:
 

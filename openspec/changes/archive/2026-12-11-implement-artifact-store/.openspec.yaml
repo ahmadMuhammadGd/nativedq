@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-05
+# The behavior is already specified by openspec/specs/artifact-store/spec.md,
+# which was synced before this change. This change implements that spec and
+# must not restate or rewrite its requirements, so no delta spec is written.
+skip_specs: true

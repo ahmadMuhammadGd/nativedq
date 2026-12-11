@@ -197,3 +197,24 @@ Do not invent requirements to make implementation easier.
 
 See `docs/standards/packaging.md` for the workspace layout, extras, and version
 constraints that implement these rules.
+
+## Implementation Workflow
+
+When implementing an OpenSpec change:
+
+1. Read the change specifications, design, and tasks.
+2. Select the next eligible incomplete task.
+3. Implement the task, following existing architecture and project constraints.
+4. Follow the relevant OpenSpec skills to update specifications and documentation when needed.
+5. Add or update unit tests and run them.
+6. Fix failures before proceeding.
+7. Mark the task complete in `tasks.md` only after verification.
+8. Repeat until all tasks are completed.
+
+Do not stop between tasks or request approval between iterations.
+
+Do not skip tasks, weaken acceptance criteria, introduce unrelated changes, or claim unverified success.
+
+If blocked by an ambiguous requirement or architectural decision, stop and report the blocker.
+
+Consider the change complete only when all tasks are implemented, documented, and verified by passing tests.
