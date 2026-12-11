@@ -21,6 +21,14 @@ def test_execute_rejects_resolve_false(df, make_test):
         DirectResolveStrategy().execute(df, [make_test(_positive)], resolve=False)
 
 
+def test_execute_rejects_failure_records(df, make_test):
+    with pytest.raises(ValueError, match="failure records"):
+        DirectResolveStrategy(emit_failure_records=True).execute(
+            df,
+            [make_test(_positive)],
+        )
+
+
 def test_execute_returns_results_with_metadata(df, make_test):
     tests = [make_test(_positive), make_test(_not_null, name="not_null")]
 

@@ -11,6 +11,7 @@ from nativedq_spark35_executor.executor import (
     Spark35ExecutorStrategies,
 )
 from pyspark.errors import PySparkException
+from pyspark.sql import functions as F
 
 RULES_SOURCE = """
 from nativedq import dq_test
@@ -95,8 +96,18 @@ schema:
     return ODCSContract.from_string(text, source="customers.odcs.yaml")
 
 
-def _executor(df, strategy=Spark35ExecutorStrategies.BITMAP_ARRAY):
-    return Spark35Executor(Spark35ExecutorConfig(df=df, strategy=strategy))
+def _executor(
+    df,
+    strategy=Spark35ExecutorStrategies.BITMAP_ARRAY,
+    emit_failure_records=False,
+):
+    return Spark35Executor(
+        Spark35ExecutorConfig(
+            df=df,
+            strategy=strategy,
+            emit_failure_records=emit_failure_records,
+        )
+    )
 
 
 def test_executes_contract_rules_and_preserves_attribution(
@@ -189,6 +200,36 @@ def test_produces_row_level_failure_bitmaps_for_contract_rules(
         # -5 fails value_positive.
         [0b001],
     ]
+
+
+def test_failure_records_carry_contract_rule_identity(
+    df,
+    tmp_path,
+    monkeypatch,
+):
+    module = _rule_module(tmp_path, monkeypatch)
+
+    result = execute_contract(
+        _contract(module),
+        _executor(df, emit_failure_records=True),
+    )
+
+    [record] = result.failures_df.where(
+        (F.col("id") == 4) & (F.col("_dq_rule_id") == "value_positive")
+    ).collect()
+
+    assert record["_dq_test_name"] == "value_positive"
+    assert record["_dq_test_version"]
+    assert record["_dq_rule_location"] == "schema[0].quality[0]"
+    assert record["_dq_severity"] == "error"
+    assert record["_dq_dimension"] == "accuracy"
+    assert record["_dq_description"] == "value must be positive"
+    assert record["_dq_failure_kind"] == "PREDICATE_FALSE"
+
+    [null_record] = result.failures_df.where(
+        (F.col("id") == 3) & (F.col("_dq_rule_id") == "value_positive")
+    ).collect()
+    assert null_record["_dq_failure_kind"] == "NULL_RESULT"
 
 
 @pytest.mark.parametrize(

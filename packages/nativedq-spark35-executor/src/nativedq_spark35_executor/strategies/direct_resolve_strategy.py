@@ -10,15 +10,23 @@ from nativedq_spark35_executor.strategies.helpers.get_exprs import get_exprs
 
 
 class DirectResolveStrategy(DQExecutionStrategy[DataFrame]):
+    def __init__(self, emit_failure_records: bool = False):
+        self.emit_failure_records = emit_failure_records
+
     def execute(
-        self,
-        df: DataFrame,
-        tests: List[DQTest],
-        resolve: bool = True,
-    ) -> DQExecutionResult[DataFrame]:
+            self,
+            df: DataFrame,
+            tests: List[DQTest],
+            resolve: bool = True,
+        ) -> DQExecutionResult[DataFrame]:
         if not resolve:
             raise ValueError(
                 "Direct resolve strategy requires resolve=True"
+            )
+
+        if self.emit_failure_records:
+            raise ValueError(
+                "Direct resolve strategy cannot emit failure records"
             )
 
         test_results = self.resolve(df, tests)

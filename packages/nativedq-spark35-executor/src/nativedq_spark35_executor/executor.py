@@ -4,6 +4,7 @@ from typing import List, Optional, Tuple
 
 from nativedq.abc.dq_execute import DQExecutor, DQExecutorConfig
 from nativedq.abc.dq_execution_strategy import DQExecutionStrategy
+from nativedq.definitions.dq_dataset import DQDataset
 from pyspark.sql import DataFrame, SparkSession
 
 from nativedq_spark35_executor.strategies.bitmap_array_strategy import (
@@ -38,15 +39,22 @@ class Spark35ExecutorConfig(DQExecutorConfig):
     # Bitmap strategy configuration
     bits_per_bitmap: int = 63
 
+    # Row-level failure record configuration
+    emit_failure_records: bool = False
+
     def get_strategy_object(self) -> DQExecutionStrategy:
         strategies = {
             Spark35ExecutorStrategies.BITMAP_ARRAY: lambda: BitMapArrayStrategy(
-                self.bits_per_bitmap
+                self.bits_per_bitmap,
+                emit_failure_records=self.emit_failure_records,
             ),
             Spark35ExecutorStrategies.BITMAP_COLUMN: lambda: BitMapColumnStrategy(
-                self.bits_per_bitmap
+                self.bits_per_bitmap,
+                emit_failure_records=self.emit_failure_records,
             ),
-            Spark35ExecutorStrategies.DIRECT_RESOLVE: DirectResolveStrategy,
+            Spark35ExecutorStrategies.DIRECT_RESOLVE: lambda: DirectResolveStrategy(
+                emit_failure_records=self.emit_failure_records,
+            ),
         }
 
         try:
