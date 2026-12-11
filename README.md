@@ -25,9 +25,10 @@ plus row-level failure information.
 - **ODCS contracts** — execute ODCS v3.2.0 custom quality rules that reference
   `@dq_test` implementations by Python import path.
 - **Portable artifacts** — persist test versions and execution metrics in
-  Apache Iceberg tables through a caller-invoked artifact store.
-- **Pluggable executors** — adapters register through the `nativedq.executors`
-  entry-point group.
+  Apache Iceberg tables through a caller-invoked persistence adapter.
+- **Pluggable adapters** — execution adapters register through the
+  `nativedq.executors` entry-point group; persistence adapters are constructed
+  by the caller.
 
 The core installs and imports without an execution engine.
 
@@ -68,47 +69,49 @@ failures = load_executor("spark35", config).run(tests=[positive]).failures_df
 ## Architecture
 
 ```text
-        Application
-             │
-             ▼
-     nativedq  (core: tests, results, contracts, plugin loading)
-             ▲
-             │
-nativedq-executor-spark35  (adapter: Spark 3.5 execution)
-             │
-             ▼
-          pyspark
+                Application
+          ┌──────────┴──────────┐
+          ▼                     ▼
+nativedq-executor-spark35   nativedq-iceberg-artifact
+ (execution adapter)        (persistence adapter)
+          │                     │
+          ▼                     ▼
+       pyspark             Apache Iceberg
+          │                     │
+          └──────────┬──────────┘
+                     ▼
+                  nativedq
+     (core: tests, results, contracts, interfaces)
 ```
 
-The application may then pass a result and dataset identity to an artifact
-store, which writes open, queryable Iceberg tables.
+Execution adapters run tests and return results. Persistence adapters accept a
+result plus dataset identity and write open, queryable tables. The application
+passes results from the former to the latter.
 
-The core never imports an adapter or an artifact store. See
+The core never imports an adapter. See
 [Core and adapter architecture](docs/architecture/core-adapter.md).
 
 ## Available adapters
 
-Adapters provide execution for one engine and register through the
-`nativedq.executors` entry-point group. The core installs without any of them.
+Adapters depend on the core; the core never depends on them. The core installs
+without any adapter.
 
-| Adapter | Engine | Package | Entry point |
+| Adapter | Role | Package | Discovery |
 | --- | --- | --- | --- |
-| Spark 3.5 executor | PySpark `>=3.5,<3.6` | `nativedq-executor-spark35` | `spark35` |
+| Spark 3.5 executor | Execution (`PySpark >=3.5,<3.6`) | `nativedq-executor-spark35` | `nativedq.executors` entry point `spark35` |
+| Iceberg artifact store | Persistence (`Apache Iceberg`) | `nativedq-iceberg-artifact` | none; constructed by the caller |
 
-Spark 3.5 is the only adapter in this repository. Install it with the
-workspace (`uv sync`) or from a built wheel; installing from an index is not
-supported while the `nativedq` distribution name is unresolved. See
-[Installation](docs/guides/installation.md) and the
-[Spark 3.5 executor documentation](docs/packages/executor-spark35.md).
+Spark 3.5 is the only execution adapter in this repository. Install either
+adapter with the workspace (`uv sync`) or from a built wheel; installing from an
+index is not supported while the `nativedq` distribution name is unresolved.
+See [Installation](docs/guides/installation.md).
 
-## Artifact store
-
-`nativedq-iceberg-artifact` implements the core `ArtifactStore` over Apache
-Iceberg. It registers test-definition versions once and writes one row per test
-result, partitioned by UTC execution day. Persistence is caller-driven: no
-executor or contract run invokes a store, and `result_df`/`failures_df` are
-never persisted. See the
-[Iceberg artifact store documentation](docs/packages/iceberg-artifact.md).
+The `nativedq-iceberg-artifact` adapter implements the core `ArtifactStore`. It
+registers test-definition versions once and writes one row per test result,
+partitioned by UTC execution day. Persistence is caller-driven: no executor or
+contract run invokes it, and `result_df`/`failures_df` are never persisted. See
+the [Spark 3.5 executor documentation](docs/packages/executor-spark35.md) and
+the [Iceberg artifact store documentation](docs/packages/iceberg-artifact.md).
 
 ## Documentation
 
